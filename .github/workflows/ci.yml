@@ -1,0 +1,49 @@
+# Integração Contínua (CI): a cada push ou pull request, o GitHub
+# baixa o código numa máquina limpa e confere se tudo continua certo.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Princípio do menor privilégio: o workflow só pode LER o repositório.
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Lint, tipos, testes e build
+    runs-on: ubuntu-latest
+
+    # Valores de mentira, só para o CI. Os reais nunca vão para o GitHub.
+    env:
+      DATABASE_URL: file:./ci.db
+      BETTER_AUTH_SECRET: segredo-apenas-para-o-ci-nao-use-em-producao
+      BETTER_AUTH_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Checagem de tipos
+        run: npm run typecheck
+
+      - name: Testes
+        run: npm test
+
+      - name: Criar banco de teste
+        run: npx prisma migrate deploy
+
+      - name: Build de produção
+        run: npm run build
