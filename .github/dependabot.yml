@@ -6,9 +6,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Atualizações pequenas (minor e patch) vêm juntas num PR só.
+    # Versões novas grandes (major) costumam quebrar coisas, então
+    # cada uma vem num PR separado, para testar com calma.
     groups:
       dependencias:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
