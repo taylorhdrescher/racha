@@ -1,5 +1,8 @@
 # 💸 Racha
 
+[![CI](https://github.com/taylorhdrescher/racha/actions/workflows/ci.yml/badge.svg)](https://github.com/taylorhdrescher/racha/actions/workflows/ci.yml)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+
 **Divida as contas com a galera sem treta.** O Racha organiza as despesas de
 grupos (república, viagem, churrasco) e calcula exatamente quem deve pagar
 quem, com o menor número de transferências possível.
@@ -34,7 +37,7 @@ Pré-requisito: [Node.js](https://nodejs.org) 22 ou mais novo.
 
 ```bash
 # 1. Baixar o código
-git clone <url-deste-repositorio>
+git clone https://github.com/taylorhdrescher/racha.git
 cd racha
 
 # 2. Instalar as dependências (também gera o cliente do Prisma)
