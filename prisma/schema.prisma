@@ -1,0 +1,170 @@
+// Schema do banco de dados do Racha.
+// Cada `model` vira uma tabela. O Prisma gera o código TypeScript
+// para ler e escrever nessas tabelas com segurança de tipos.
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------------------------------------------------------------
+// Tabelas de autenticação (formato exigido pelo Better Auth).
+// Não guardamos senha em texto puro: o Better Auth salva apenas o
+// hash da senha na tabela Account.
+// ---------------------------------------------------------------
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+
+  ownedGroups     Group[]        @relation("GroupOwner")
+  memberships     GroupMember[]
+  expensesPaid    Expense[]      @relation("ExpensePayer")
+  expensesCreated Expense[]      @relation("ExpenseCreator")
+  splits          ExpenseSplit[]
+  paymentsSent    Settlement[]   @relation("SettlementFrom")
+  paymentsGot     Settlement[]   @relation("SettlementTo")
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String? // hash da senha, nunca a senha em si
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------
+// Tabelas do domínio do Racha.
+// Dinheiro é sempre guardado em CENTAVOS (Int), nunca em Float:
+// 0.1 + 0.2 = 0.30000000000000004 em ponto flutuante.
+// ---------------------------------------------------------------
+
+model Group {
+  id         String   @id @default(cuid())
+  name       String
+  // Código secreto e aleatório do link de convite.
+  inviteCode String   @unique
+  createdAt  DateTime @default(now())
+  ownerId    String
+  owner      User     @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  members     GroupMember[]
+  expenses    Expense[]
+  settlements Settlement[]
+
+  @@index([ownerId])
+}
+
+model GroupMember {
+  id       String   @id @default(cuid())
+  groupId  String
+  userId   String
+  joinedAt DateTime @default(now())
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // A mesma pessoa não pode entrar duas vezes no mesmo grupo.
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  groupId     String
+  description String
+  amountCents Int
+  date        DateTime
+  createdAt   DateTime @default(now())
+  paidById    String
+  createdById String
+
+  group     Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  paidBy    User           @relation("ExpensePayer", fields: [paidById], references: [id], onDelete: Cascade)
+  createdBy User           @relation("ExpenseCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  splits    ExpenseSplit[]
+
+  @@index([groupId])
+}
+
+// Quanto cada pessoa deve de uma despesa.
+model ExpenseSplit {
+  id          String  @id @default(cuid())
+  expenseId   String
+  userId      String
+  amountCents Int
+  expense     Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, userId])
+  @@index([userId])
+}
+
+// Um pagamento entre duas pessoas para quitar dívida ("acertar as contas").
+model Settlement {
+  id          String   @id @default(cuid())
+  groupId     String
+  fromUserId  String
+  toUserId    String
+  amountCents Int
+  createdAt   DateTime @default(now())
+
+  group    Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  fromUser User  @relation("SettlementFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User  @relation("SettlementTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+}
