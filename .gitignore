@@ -47,3 +47,6 @@ next-env.d.ts
 # banco de dados local (SQLite)
 *.db
 *.db-journal
+
+# configuração local do Claude Code
+/.claude/
